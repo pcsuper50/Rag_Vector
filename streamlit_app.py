@@ -6,6 +6,7 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from langchain_chroma import Chroma
+
 from langchain_mistralai import (
     MistralAIEmbeddings,
     ChatMistralAI
@@ -17,15 +18,12 @@ from langchain_community.document_loaders import PyPDFLoader
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-# ==========================================
-# LOAD ENV VARIABLES
-# ==========================================
-
-load_dotenv()
 
 # ==========================================
-# PAGE CONFIG
+# STREAMLIT SETTINGS
 # ==========================================
+
+st.set_option("server.headless", True)
 
 st.set_page_config(
     page_title="RAG PDF Chatbot",
@@ -33,24 +31,42 @@ st.set_page_config(
     layout="wide"
 )
 
-st.title("📚 RAG PDF Chatbot")
-st.write("Upload PDFs and ask questions from your documents.")
-
 # ==========================================
-# EMBEDDING MODEL
+# LOAD ENV
 # ==========================================
 
-embedding_model = MistralAIEmbeddings(
-    model="mistral-embed"
-)
+load_dotenv()
 
 # ==========================================
-# LLM
+# SESSION STATE
 # ==========================================
 
-llm = ChatMistralAI(
-    model="mistral-small-2506"
-)
+if "db_created" not in st.session_state:
+    st.session_state.db_created = False
+
+# ==========================================
+# CACHE MODELS
+# ==========================================
+
+@st.cache_resource
+def load_embedding_model():
+
+    return MistralAIEmbeddings(
+        model="mistral-embed"
+    )
+
+
+@st.cache_resource
+def load_llm():
+
+    return ChatMistralAI(
+        model="mistral-small-2506"
+    )
+
+
+embedding_model = load_embedding_model()
+
+llm = load_llm()
 
 # ==========================================
 # PROMPT TEMPLATE
@@ -63,10 +79,12 @@ prompt = ChatPromptTemplate.from_messages(
             """
             You are a helpful AI assistant.
 
-            Use ONLY the provided context to answer.
+            Use ONLY the provided context
+            to answer the question.
 
             If the answer is not found in the context,
             say:
+
             "I could not find the answer in the document."
             """
         ),
@@ -85,6 +103,16 @@ prompt = ChatPromptTemplate.from_messages(
 )
 
 # ==========================================
+# UI
+# ==========================================
+
+st.title("📚 RAG PDF Chatbot")
+
+st.write(
+    "Upload PDFs and ask questions from your documents."
+)
+
+# ==========================================
 # FILE UPLOAD
 # ==========================================
 
@@ -95,65 +123,78 @@ uploaded_files = st.file_uploader(
 )
 
 # ==========================================
-# PROCESS BUTTON
+# CREATE KNOWLEDGE BASE
 # ==========================================
 
 if st.button("Create Knowledge Base"):
 
     if uploaded_files:
 
-        all_docs = []
+        with st.spinner("Creating Knowledge Base..."):
 
-        for uploaded_file in uploaded_files:
+            all_docs = []
 
-            # Save temp PDF
-            with tempfile.NamedTemporaryFile(
-                delete=False,
-                suffix=".pdf"
-            ) as tmp_file:
+            for uploaded_file in uploaded_files:
 
-                tmp_file.write(uploaded_file.read())
+                # Save temporary file
+                with tempfile.NamedTemporaryFile(
+                    delete=False,
+                    suffix=".pdf"
+                ) as tmp_file:
 
-                temp_path = tmp_file.name
+                    tmp_file.write(
+                        uploaded_file.read()
+                    )
 
-            # Load PDF
-            loader = PyPDFLoader(temp_path)
+                    temp_path = tmp_file.name
 
-            docs = loader.load()
+                # Load PDF
+                loader = PyPDFLoader(temp_path)
 
-            all_docs.extend(docs)
+                docs = loader.load()
 
-        # ==========================================
-        # SPLIT DOCUMENTS
-        # ==========================================
+                all_docs.extend(docs)
 
-        splitter = RecursiveCharacterTextSplitter(
-            chunk_size=1000,
-            chunk_overlap=200
-        )
+            # ==========================================
+            # TEXT SPLITTING
+            # ==========================================
 
-        split_docs = splitter.split_documents(all_docs)
+            splitter = RecursiveCharacterTextSplitter(
+                chunk_size=1000,
+                chunk_overlap=200
+            )
 
-        # ==========================================
-        # CREATE VECTOR STORE
-        # ==========================================
+            split_docs = splitter.split_documents(
+                all_docs
+            )
 
-        vectorstore = Chroma.from_documents(
-            documents=split_docs,
-            embedding=embedding_model,
-            persist_directory="chroma_db"
-        )
+            # ==========================================
+            # CREATE CHROMA DB
+            # ==========================================
 
-        st.success("Knowledge Base Created Successfully!")
+            vectorstore = Chroma.from_documents(
+                documents=split_docs,
+                embedding=embedding_model,
+                persist_directory="./chroma_db"
+            )
+
+            st.session_state.db_created = True
+
+            st.success(
+                "Knowledge Base Created Successfully!"
+            )
 
 # ==========================================
 # LOAD VECTOR STORE
 # ==========================================
 
-if os.path.exists("chroma_db"):
+if (
+    st.session_state.get("db_created", False)
+    or os.path.exists("./chroma_db")
+):
 
     vector_store = Chroma(
-        persist_directory="chroma_db",
+        persist_directory="./chroma_db",
         embedding_function=embedding_model
     )
 
@@ -167,7 +208,7 @@ if os.path.exists("chroma_db"):
     )
 
     # ==========================================
-    # CHAT SECTION
+    # USER QUERY
     # ==========================================
 
     query = st.text_input(
@@ -178,37 +219,63 @@ if os.path.exists("chroma_db"):
 
         if query:
 
-            # Retrieve docs
-            docs = retriever.invoke(query)
+            with st.spinner("Thinking..."):
 
-            # Build context
-            context = "\n\n".join(
-                [doc.page_content for doc in docs]
-            )
+                # ==========================================
+                # RETRIEVE DOCS
+                # ==========================================
 
-            # Final prompt
-            final_prompt = prompt.invoke(
-                {
-                    "context": context,
-                    "question": query
-                }
-            )
+                docs = retriever.invoke(query)
 
-            # LLM response
-            response = llm.invoke(final_prompt)
+                # ==========================================
+                # CONTEXT
+                # ==========================================
 
-            # Display answer
-            st.subheader("Answer")
+                context = "\n\n".join(
+                    [doc.page_content for doc in docs]
+                )
 
-            st.write(response.content)
+                # ==========================================
+                # FINAL PROMPT
+                # ==========================================
 
-            # Show retrieved chunks
-            with st.expander("Retrieved Context"):
+                final_prompt = prompt.invoke(
+                    {
+                        "context": context,
+                        "question": query
+                    }
+                )
 
-                for i, doc in enumerate(docs):
+                # ==========================================
+                # LLM RESPONSE
+                # ==========================================
 
-                    st.write(f"### Chunk {i+1}")
+                response = llm.invoke(final_prompt)
 
-                    st.write(doc.page_content)
+                # ==========================================
+                # OUTPUT
+                # ==========================================
 
-                    st.divider()
+                st.subheader("Answer")
+
+                st.write(response.content)
+
+                # ==========================================
+                # SHOW RETRIEVED CHUNKS
+                # ==========================================
+
+                with st.expander(
+                    "Retrieved Context"
+                ):
+
+                    for i, doc in enumerate(docs):
+
+                        st.write(
+                            f"### Chunk {i+1}"
+                        )
+
+                        st.write(
+                            doc.page_content
+                        )
+
+                        st.divider()

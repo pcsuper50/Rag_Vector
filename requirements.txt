@@ -139,7 +139,7 @@
 # # uv pip install -r requirements.txt
 # # ==========================================
 
-streamlit
+streamlit>=1.45.0
 langchain
 langchain-core
 langchain-community
