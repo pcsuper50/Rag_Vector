@@ -1,0 +1,102 @@
+
+# Artificial Intelligence and RAG Knowledge Base
+
+Artificial Intelligence (AI) is transforming modern software systems.
+Large Language Models (LLMs) are widely used in chatbots, automation, and assistants.
+
+Retrieval-Augmented Generation (RAG) is a technique that combines:
+1. Information Retrieval
+2. Large Language Models
+
+RAG helps reduce hallucination problems in AI systems.
+
+Popular Vector Databases:
+- ChromaDB
+- FAISS
+- Pinecone
+- Weaviate
+
+Popular Embedding Models:
+- sentence-transformers/all-MiniLM-L6-v2
+- BAAI/bge-small-en
+- OpenAI text-embedding-3-small
+
+LangChain is a framework used to build AI applications with:
+- Chains
+- Agents
+- Memory
+- Tools
+- RAG pipelines
+
+Groq AI provides ultra-fast inference for LLMs.
+Mistral AI provides open-weight and efficient language models.
+
+Typical RAG Workflow:
+1. Load Documents
+2. Split Text into Chunks
+3. Generate Embeddings
+4. Store in Vector Database
+5. Retrieve Relevant Chunks
+6. Send Context to LLM
+7. Generate Final Answer
+
+Python libraries commonly used in RAG:
+- langchain
+- chromadb
+- sentence-transformers
+- pypdf
+- streamlit
+- fastapi
+
+Streamlit is useful for building AI web apps quickly.
+
+Example Use Cases of RAG:
+- Company Knowledge Base
+- AI PDF Chatbot
+- Legal Document Search
+- Medical Assistant
+- Resume Screening
+- Customer Support Bots
+
+Advantages of RAG:
+- More accurate answers
+- Real-time knowledge updates
+- Reduced hallucinations
+- Domain-specific intelligence
+
+Disadvantages of RAG:
+- Higher latency
+- Complex architecture
+- Embedding storage cost
+
+FastAPI is commonly used to deploy AI APIs.
+
+ChromaDB is lightweight and easy for beginners.
+
+Sentence Transformers generate semantic embeddings for vector search.
+
+Mistral models are efficient and lightweight.
+
+Groq hardware is optimized for fast token generation.
+
+Machine Learning is different from Deep Learning:
+- Machine Learning uses feature engineering.
+- Deep Learning uses neural networks automatically.
+
+Natural Language Processing (NLP) helps machines understand human language.
+
+Transformers changed NLP after the release of the Transformer architecture paper in 2017.
+
+Popular AI companies:
+- OpenAI
+- Google DeepMind
+- Anthropic
+- Mistral AI
+- Groq
+
+The future of AI includes:
+- AI agents
+- Autonomous systems
+- Multimodal AI
+- Voice assistants
+- Personalized education systems
